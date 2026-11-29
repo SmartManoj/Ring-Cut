@@ -79,16 +79,29 @@ public class CutService extends InCallService {
             return;
         }
         int sec = seconds(this);
+        // Count from when the call arrived, not from when Telecom hands it to this service.
+        // Telecom connects the in-call apps one by one. On 2026-11-29, with low memory, the call
+        // reached this service 1.85 s after the ring started, so a timer started here would have
+        // ended after the network's own limit and the call was not forwarded.
+        long created = d.getCreationTimeMillis();
+        long late = created > 0 ? Math.max(0, System.currentTimeMillis() - created) : 0;
+        long delay = Math.max(0, sec * 1000L - late);
         Runnable cut = () -> {
             pending.remove(call);
             if (call.getDetails().getState() == Call.STATE_RINGING) {
                 call.reject(false, null); // same as tapping Decline
-                log("declined after " + sec + " s");
+                log("declined " + since(created, sec) + " after the call arrived");
             }
         };
         pending.put(call, cut);
-        h.postDelayed(cut, sec * 1000L);
-        log("ringing, decline in " + sec + " s");
+        h.postDelayed(cut, delay);
+        log(String.format(Locale.US, "ringing, call arrived %.1f s ago, decline in %.1f s",
+                late / 1000.0, delay / 1000.0));
+    }
+
+    private static String since(long created, int fallbackSec) {
+        if (created <= 0) return fallbackSec + " s";
+        return String.format(Locale.US, "%.1f s", (System.currentTimeMillis() - created) / 1000.0);
     }
 
     private void disarm(Call call, String why) {

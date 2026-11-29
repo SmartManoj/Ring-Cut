@@ -31,5 +31,10 @@ To set it from adb: `adb shell am start -n com.smart.ringcut/.MainActivity --ei 
 ## How it works
 
 Telecom binds a non-UI `InCallService` because the app holds the `MANAGE_ONGOING_CALLS` app-op.
-When an incoming call is still ringing after N seconds, the service calls `Call.reject()`, the
-same action as a tap on Decline.
+When an incoming call is still ringing N seconds after it arrived, the service calls
+`Call.reject()`, the same action as a tap on Decline.
+
+N counts from the call's creation time (`Call.Details.getCreationTimeMillis()`), not from the time
+Telecom gives the call to the app. Telecom connects the in-call apps one by one. With low memory,
+the call reached Ring Cut 1.85 s after the ring started, and a timer started at that point ended
+after the network's own limit.
